@@ -196,9 +196,8 @@ def run_langgraph_architect(user_query: str, thread_id: str = "default-session")
     input_state = {"messages": [HumanMessage(content=user_query)], "revision_count": 0}
 
     trace_steps = []
-    final_state = None
 
-for event in langgraph_app.stream(input_state, config=config, stream_mode="updates"):
+    for event in langgraph_app.stream(input_state, config=config, stream_mode="updates"):
         for node_name, node_output in event.items():
             if node_name == "agent":
                 msg = node_output["messages"][-1]
@@ -213,7 +212,6 @@ for event in langgraph_app.stream(input_state, config=config, stream_mode="updat
             elif node_name == "reviewer":
                 trace_steps.append("✅ **Node `reviewer`** → Verified output completeness")
 
-    # Retrieve and cleanly extract text from checkpointed state
     snapshot = langgraph_app.get_state(config)
     raw_content = snapshot.values["messages"][-1].content
     if isinstance(raw_content, list):
