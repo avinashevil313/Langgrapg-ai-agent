@@ -198,24 +198,30 @@ def run_langgraph_architect(user_query: str, thread_id: str = "default-session")
     trace_steps = []
     final_state = None
 
-    for event in langgraph_app.stream(input_state, config=config, stream_mode="updates"):
+for event in langgraph_app.stream(input_state, config=config, stream_mode="updates"):
         for node_name, node_output in event.items():
             if node_name == "agent":
                 msg = node_output["messages"][-1]
                 if getattr(msg, "tool_calls", None):
                     called = [tc["name"] for tc in msg.tool_calls]
-                    trace_steps.append(f"🧠 **Node `agent`** $\\rightarrow$ Dispatched tools: `{', '.join(called)}`")
+                    trace_steps.append(f"🧠 **Node `agent`** → Dispatched tools: `{', '.join(called)}`")
                 else:
-                    trace_steps.append("🧠 **Node `agent`** $\\rightarrow$ Generated architectural synthesis")
+                    trace_steps.append("🧠 **Node `agent`** → Generated architectural synthesis")
             elif node_name == "tools":
                 tool_msgs = [m.name for m in node_output["messages"] if isinstance(m, ToolMessage)]
-                trace_steps.append(f"🛠️ **Node `tools`** $\\rightarrow$ Executed: `{', '.join(tool_msgs)}`")
+                trace_steps.append(f"🛠️ **Node `tools`** → Executed: `{', '.join(tool_msgs)}`")
             elif node_name == "reviewer":
-                trace_steps.append("✅ **Node `reviewer`** $\\rightarrow$ Verified output completeness")
-        final_state = event
+                trace_steps.append("✅ **Node `reviewer`** → Verified output completeness")
 
-    # Retrieve the final assistant message from checkpointed state
+    # Retrieve and cleanly extract text from checkpointed state
     snapshot = langgraph_app.get_state(config)
-    final_answer = snapshot.values["messages"][-1].content
+    raw_content = snapshot.values["messages"][-1].content
+    if isinstance(raw_content, list):
+        final_answer = "\n".join(
+            block.get("text", "") for block in raw_content if isinstance(block, dict) and block.get("type") == "text"
+        )
+    else:
+        final_answer = str(raw_content)
+
     trace_markdown = "\n\n".join(trace_steps) if trace_steps else "Executed single-pass graph."
-    return str(final_answer), trace_markdown
+    return final_answer, trace_markdown
